@@ -31,3 +31,13 @@ def test_id_tasks():
     list_response = client.get("/tasks")
     assert list_response.status_code == 200
     assert list_response.json() == [response1.json(), response2.json()]
+
+def test_blank_title():
+    response1 = client.post("/tasks", json={"title": ""})
+    response2 = client.post("/tasks", json={"title": " "})
+    assert response1.status_code == 422
+    assert response2.status_code == 422
+
+    list_response = client.get("/tasks")
+    assert list_response.status_code == 200
+    assert list_response.json() == []

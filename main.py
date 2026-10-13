@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 app = FastAPI(
     title="Task Tracker API",
@@ -19,6 +19,13 @@ def get_tasks():
 
 class TaskCreate(BaseModel):
     title: str
+
+    @field_validator("title")
+    @classmethod
+    def reject_blank_title(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Title must not be blank")
+        return value
 
 @app.post("/tasks", status_code=201)
 def create_task(task: TaskCreate):
