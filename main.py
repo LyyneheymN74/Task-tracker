@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, field_validator
 
 app = FastAPI(
@@ -40,3 +40,11 @@ def create_task(task: TaskCreate):
     tasks.append(new_task)
     next_task_id += 1
     return new_task
+
+@app.get("/tasks/{task_id}")
+def get_task(task_id: int):
+    for task in tasks:
+        if task["id"] == task_id:
+            return task
+
+    raise HTTPException(status_code=404, detail="Task not found")

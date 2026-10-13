@@ -41,3 +41,22 @@ def test_blank_title():
     list_response = client.get("/tasks")
     assert list_response.status_code == 200
     assert list_response.json() == []
+
+def test_return_id():
+    expected = {
+        "id": 1,
+        "title": "Practice Linux",
+        "completed": False,
+    }
+    created = client.post("/tasks", json={"title": "Practice Linux"})
+    assert created.status_code == 201
+
+    response = client.get(f"/tasks/{created.json()['id']}")    
+    assert response.status_code == 200
+    assert response.json() == expected
+
+def test_get_nonexistent_task_returns_404():
+    response = client.get("/tasks/999")
+    
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Task not found"}
