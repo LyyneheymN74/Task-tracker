@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from pydantic import BaseModel
 
 app = FastAPI(
     title="Task Tracker API",
@@ -6,12 +7,29 @@ app = FastAPI(
     description="A task tracking application built with FastAPI",
 )
 
-
 @app.get("/health", tags=["system"])
 def health_check() -> dict:
   return {"status": "ok"}
 
 tasks = []
+next_task_id = 1
 @app.get("/tasks")
 def get_tasks():
     return tasks
+
+class TaskCreate(BaseModel):
+    title: str
+
+@app.post("/tasks", status_code=201)
+def create_task(task: TaskCreate):
+    global next_task_id 
+
+    new_task = {
+        "id": next_task_id,
+        "title": task.title,
+        "completed": False,
+    }
+
+    tasks.append(new_task)
+    next_task_id += 1
+    return new_task
