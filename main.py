@@ -62,11 +62,20 @@ def delete_task(task_id: int):
     )
 
 class TaskUpdate(BaseModel):
-    completed: StrictBool
+    title: str | None = None
+    completed: StrictBool = False
+
+    @field_validator("title")
+    @classmethod
+    def reject_blank_title(cls, value: str | None) -> str:
+        if value is None or not value.strip():
+            raise ValueError("Title must not be blank")
+        return value
 
 @app.patch("/tasks/{task_id}")
 def update_task(task_id: int, update: TaskUpdate):
     task = get_task(task_id)
 
-    task["completed"] = update.completed
+    changes = update.model_dump(exclude_unset=True)
+    task.update(changes)
     return task

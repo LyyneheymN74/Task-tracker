@@ -127,13 +127,11 @@ def test_patch_change_completed_back_to_false():
     assert get_response.status_code == 200
     assert get_response.json() == created.json()
 
-
 def test_patch_non_existent_task_returns_404():
     response = client.patch("/tasks/999", json={"completed": True})
     
     assert response.status_code == 404
     assert response.json() == {"detail": "Task not found"}
-
 
 def test_patch_invalid_type_returns_422_and_leaves_task_unchanged():
     created = client.post("/tasks", json={"title": "Test Task"})
@@ -147,3 +145,83 @@ def test_patch_invalid_type_returns_422_and_leaves_task_unchanged():
     get_response = client.get(f"/tasks/{task_id}")
     assert get_response.status_code == 200
     assert get_response.json() == created.json()
+
+def test_change_title_only():
+    created = client.post("/tasks", json={"title": "Test Task"})
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+
+    completed = client.patch(f"/tasks/{task_id}", json={"completed": True})
+
+    assert completed.status_code == 200
+    assert completed.json()["completed"] is True
+    response = client.patch(f"/tasks/{task_id}", json={"title": "Updated title"})
+    
+    expected = {
+        "id": task_id,
+        "title": "Updated title",
+        "completed": True,
+    }
+    assert response.status_code == 200
+    assert response.json() == expected
+
+    stored = client.get(f"/tasks/{task_id}")
+    assert stored.status_code == 200
+    assert stored.json() == expected
+
+def test_change_both():
+    created = client.post("/tasks", json={"title": "Test Task"})
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+
+    completed = client.patch(f"/tasks/{task_id}", json={"completed": True})
+    assert completed.status_code == 200
+    assert completed.json()["completed"] is True
+
+    response = client.patch(f"/tasks/{task_id}", json={"title": "Updated title" , "completed": False})
+    
+    expected = {
+        "id": task_id,
+        "title": "Updated title",
+        "completed": False  
+    }
+    assert response.status_code == 200
+    assert response.json() == expected
+
+    stored = client.get(f"/tasks/{task_id}")
+    assert stored.status_code == 200
+    assert stored.json() == expected
+
+def test_reject_empty_title():
+    created = client.post("/tasks", json={"title": "Test Task"})
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+
+    completed = client.patch(f"/tasks/{task_id}", json={"completed": True})
+    assert completed.status_code == 200
+    assert completed.json()["completed"] is True
+
+    response = client.patch(f"/tasks/{task_id}", json={"title": "", "completed": False})
+    
+    assert response.status_code == 422
+
+    stored = client.get(f"/tasks/{task_id}")
+    assert stored.status_code == 200
+    assert stored.json() == completed.json()
+
+def test_reject_space():
+    created = client.post("/tasks", json={"title": "Test Task"})
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+
+    completed = client.patch(f"/tasks/{task_id}", json={"completed": True})
+    assert completed.status_code == 200
+    assert completed.json()["completed"] is True
+
+    response = client.patch(f"/tasks/{task_id}", json={"title": " ", "completed": False})
+    
+    assert response.status_code == 422
+
+    stored = client.get(f"/tasks/{task_id}")
+    assert stored.status_code == 200
+    assert stored.json() == completed.json()
