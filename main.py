@@ -1,5 +1,5 @@
 from fastapi import FastAPI, HTTPException, status
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, StrictBool
 
 app = FastAPI(
     title="Task Tracker API",
@@ -60,3 +60,13 @@ def delete_task(task_id: int):
         status_code=status.HTTP_404_NOT_FOUND, 
         detail="Task not found"
     )
+
+class TaskUpdate(BaseModel):
+    completed: StrictBool
+
+@app.patch("/tasks/{task_id}")
+def update_task(task_id: int, update: TaskUpdate):
+    task = get_task(task_id)
+
+    task["completed"] = update.completed
+    return task

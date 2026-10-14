@@ -1,5 +1,5 @@
 from fastapi.testclient import TestClient
-from main import app  
+from main import app
 
 client = TestClient(app)
 
@@ -93,3 +93,57 @@ def test_next_task_id_keeps_increasing():
     id2 = res2.json()["id"]
     
     assert id2 > id1
+
+def test_patch_mark_complete_preserves_data():
+    created = client.post("/tasks", json={"title": "Test Task"})
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+    expected = {"id": task_id, "title": "Test Task", "completed": True}
+
+    response = client.patch(f"/tasks/{task_id}", json={"completed": True})
+    
+    assert response.status_code == 200
+    assert response.json() == expected
+    
+    get_response = client.get(f"/tasks/{task_id}")
+    assert get_response.status_code == 200
+    assert get_response.json() == expected
+
+def test_patch_change_completed_back_to_false():
+    created = client.post("/tasks", json={"title": "Test Task"})
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+
+    completed = client.patch(f"/tasks/{task_id}", json={"completed": True})
+    assert completed.status_code == 200
+    assert completed.json()["completed"] is True
+    
+    response = client.patch(f"/tasks/{task_id}", json={"completed": False})
+    
+    assert response.status_code == 200
+    assert response.json() == created.json()
+
+    get_response = client.get(f"/tasks/{task_id}")
+    assert get_response.status_code == 200
+    assert get_response.json() == created.json()
+
+
+def test_patch_non_existent_task_returns_404():
+    response = client.patch("/tasks/999", json={"completed": True})
+    
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Task not found"}
+
+
+def test_patch_invalid_type_returns_422_and_leaves_task_unchanged():
+    created = client.post("/tasks", json={"title": "Test Task"})
+    assert created.status_code == 201
+    task_id = created.json()["id"]
+
+    response = client.patch(f"/tasks/{task_id}", json={"completed": "true"})
+    
+    assert response.status_code == 422
+    
+    get_response = client.get(f"/tasks/{task_id}")
+    assert get_response.status_code == 200
+    assert get_response.json() == created.json()
