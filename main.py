@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, field_validator
 
 app = FastAPI(
@@ -48,3 +48,15 @@ def get_task(task_id: int):
             return task
 
     raise HTTPException(status_code=404, detail="Task not found")
+
+@app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_task(task_id: int):
+    for index, task in enumerate(tasks):
+        if task["id"] == task_id:
+            tasks.pop(index)
+            return 
+            
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND, 
+        detail="Task not found"
+    )

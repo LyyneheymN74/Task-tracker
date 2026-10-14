@@ -60,3 +60,36 @@ def test_get_nonexistent_task_returns_404():
     
     assert response.status_code == 404
     assert response.json() == {"detail": "Task not found"}
+
+def test_delete_first_task_keeps_second():
+    client.post("/tasks/", json={"title": "First Task"})
+    client.post("/tasks/", json={"title": "Second Task"})
+    
+    response = client.delete("/tasks/1")
+    
+    assert response.status_code == 204
+    assert response.content == b""  
+    
+    get_response = client.get("/tasks/") 
+    assert get_response.status_code == 200
+    assert len(get_response.json()) == 1
+    assert get_response.json()[0]["id"] == 2
+
+def test_delete_non_existent_task_returns_404():
+    response = client.delete("/tasks/999")
+    
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Task not found"}
+
+def test_next_task_id_keeps_increasing():
+    res1 = client.post("/tasks/", json={"title": "Task A"})
+    id1 = res1.json()["id"]
+    
+    deleted = client.delete(f"/tasks/{id1}")
+    assert deleted.status_code == 204
+    assert client.get(f"/tasks/{id1}").status_code == 404
+    
+    res2 = client.post("/tasks/", json={"title": "Task B"})
+    id2 = res2.json()["id"]
+    
+    assert id2 > id1
