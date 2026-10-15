@@ -1,9 +1,16 @@
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, field_validator, StrictBool
-import logging
+import logging, os
+
+log_level = os.getenv("LOG_LEVEL", "INFO").strip().upper()
+
+if log_level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+    raise ValueError(
+        "LOG_LEVEL must be DEBUG, INFO, WARNING, ERROR, or CRITICAL"
+    )
 
 logging.basicConfig(
-    level=logging.INFO,
+    level=log_level,
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
 logger = logging.getLogger("task_tracker")
