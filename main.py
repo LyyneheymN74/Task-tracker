@@ -1,5 +1,12 @@
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, field_validator, StrictBool
+import logging
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+logger = logging.getLogger("task_tracker")
 
 app = FastAPI(
     title="Task Tracker API",
@@ -39,6 +46,7 @@ def create_task(task: TaskCreate):
 
     tasks.append(new_task)
     next_task_id += 1
+    logger.info("task_created id=%s", new_task["id"])
     return new_task
 
 @app.get("/tasks/{task_id}")
@@ -54,6 +62,7 @@ def delete_task(task_id: int):
     for index, task in enumerate(tasks):
         if task["id"] == task_id:
             tasks.pop(index)
+            logger.info("task_deleted id=%s", task_id)
             return 
             
     raise HTTPException(
@@ -78,4 +87,5 @@ def update_task(task_id: int, update: TaskUpdate):
 
     changes = update.model_dump(exclude_unset=True)
     task.update(changes)
+    logger.info("task_updated id=%s", task_id)
     return task
