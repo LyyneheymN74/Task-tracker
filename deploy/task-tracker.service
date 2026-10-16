@@ -1,0 +1,15 @@
+[Unit]
+Description=Task Tracker API
+After=network.target
+
+[Service]
+Type=simple
+User=nguyen-dinh-nguyen
+WorkingDirectory=/home/nguyen-dinh-nguyen/Project/Task tracker/Task-tracker
+ExecStart="/home/nguyen-dinh-nguyen/Project/Task tracker/Task-tracker/.venv/bin/python" -m uvicorn main:app --host 0.0.0.0 --port 8000
+Environment=LOG_LEVEL=INFO
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
