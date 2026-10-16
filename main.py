@@ -23,7 +23,7 @@ app = FastAPI(
 
 @app.get("/health", tags=["system"])
 def health_check() -> dict:
-  return {"status": "ok", "ready": True}
+    return {"status": "ok", "ready": True}
 
 tasks = []
 next_task_id = 1
