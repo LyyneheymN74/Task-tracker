@@ -65,8 +65,8 @@ hostname -I
 
 From Windows, open:
 
-- `http://<VM-IP>:8000/health`
-- `http://<VM-IP>:8000/docs`
+- `http://<VM-IP>/health`
+- `http://<VM-IP>/docs`
 
 Expected health response:
 
@@ -80,3 +80,21 @@ Expected health response:
 - After a forced process failure, systemd waits three seconds before restarting it.
 - Tasks are stored in memory and disappear when the application restarts.
 - The VM's IP address may change.
+
+## Configure Nginx
+
+Nginx accepts requests on port 80 and forwards them to Uvicorn at
+`127.0.0.1:8000` inside the VM.
+
+On a fresh Ubuntu VM, run these commands from the cloned repository:
+
+```bash
+sudo apt install nginx
+sudo cp deploy/task-tracker.nginx /etc/nginx/sites-available/task-tracker
+sudo ln -s /etc/nginx/sites-available/task-tracker /etc/nginx/sites-enabled/task-tracker
+sudo unlink /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+The `unlink` command disables Ubuntu's default welcome site. The last
+command reloads Nginx only if the configuration check passes.
