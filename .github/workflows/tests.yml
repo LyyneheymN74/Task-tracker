@@ -4,10 +4,32 @@ on: [push, pull_request]
 
 permissions:
   contents: read
-
 jobs:
   test:
     runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: task_tracker_app
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: task_tracker_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U task_tracker_app -d task_tracker_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_NAME: task_tracker_test
+      DB_USER: task_tracker_app
+      DB_PASSWORD: ci_test_password
+
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
@@ -19,6 +41,17 @@ jobs:
 
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+
+      - name: Create test database schema
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from database import get_connection
+
+          schema = Path("migrations/001_create_tasks.sql").read_text()
+          with get_connection() as connection:
+              connection.execute(schema)
+          PY
 
       - name: Run tests
         run: python -m pytest -q
