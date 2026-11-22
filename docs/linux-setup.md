@@ -41,13 +41,21 @@ From the repository directory, apply the schema to each database:
 
 ```bash
 psql -h 127.0.0.1 -U task_tracker_app -d task_tracker -W \
-  -v ON_ERROR_STOP=1 -f migrations/001_create_tasks.sql
+  -v ON_ERROR_STOP=1 --single-transaction \
+  -f migrations/001_create_tasks.sql \
+  -f migrations/002_add_task_created_at.sql
 
 psql -h 127.0.0.1 -U task_tracker_app -d task_tracker_test -W \
-  -v ON_ERROR_STOP=1 -f migrations/001_create_tasks.sql
+  -v ON_ERROR_STOP=1 --single-transaction \
+  -f migrations/001_create_tasks.sql \
+  -f migrations/002_add_task_created_at.sql
 ```
 
-The SQL script creates the `tasks` table. It is an initial schema script, not an automatic migration system. Do not rerun it against a database where that table already exists.
+The numbered SQL scripts run in order: `001` creates the tasks table, and `002` adds the `created_at` timestamp. The commands above apply both scripts in one transaction to each fresh database.
+
+For an existing database, apply only migrations that have not already been applied. These scripts do not automatically track migration history.
+
+Existing tasks receive the migration timestamp as their `created_at` fallback; their original creation times were not recorded. New tasks receive a timestamp automatically when inserted.
 
 ## Run tests
 
