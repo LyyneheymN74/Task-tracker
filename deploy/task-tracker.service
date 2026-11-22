@@ -8,6 +8,7 @@ User=nguyen-dinh-nguyen
 WorkingDirectory=/home/nguyen-dinh-nguyen/Project/Task tracker/Task-tracker
 ExecStart="/home/nguyen-dinh-nguyen/Project/Task tracker/Task-tracker/.venv/bin/python" -m uvicorn main:app --host 127.0.0.1 --port 8000
 Environment=LOG_LEVEL=INFO
+EnvironmentFile=/etc/task-tracker/database.env
 Restart=on-failure
 RestartSec=3
 

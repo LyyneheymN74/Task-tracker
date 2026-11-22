@@ -16,8 +16,115 @@ sudo apt install python3-venv
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+```
+
+## Set up PostgreSQL
+
+Install PostgreSQL 16:
+
+```bash
+sudo apt install postgresql-16
+sudo systemctl enable --now postgresql
+```
+
+Create the application role and two databases. Run these commands only during initial setup:
+
+```bash
+sudo -u postgres createuser --pwprompt task_tracker_app
+sudo -u postgres createdb --owner=task_tracker_app task_tracker
+sudo -u postgres createdb --owner=task_tracker_app task_tracker_test
+```
+
+Choose a password for the database role when prompted. Keep it private and outside Git.
+
+From the repository directory, apply the schema to each database:
+
+```bash
+psql -h 127.0.0.1 -U task_tracker_app -d task_tracker -W \
+  -v ON_ERROR_STOP=1 -f migrations/001_create_tasks.sql
+
+psql -h 127.0.0.1 -U task_tracker_app -d task_tracker_test -W \
+  -v ON_ERROR_STOP=1 -f migrations/001_create_tasks.sql
+```
+
+The SQL script creates the `tasks` table. It is an initial schema script, not an automatic migration system. Do not rerun it against a database where that table already exists.
+
+## Run tests
+
+Activate the virtual environment and enter the database role password:
+
+```bash
+source .venv/bin/activate
+read -rs -p "Database password: " DB_PASSWORD
+printf '\n'
+export DB_PASSWORD
 python -m pytest -q
 ```
+
+The test fixture selects `task_tracker_test`, checks the connected database name, and clears the tasks table before each test. Use this database only for tests.
+
+The shell password setting must be entered again in a new terminal session. It does not configure the systemd service.
+
+GitHub Actions creates its own temporary PostgreSQL 16 database, applies the schema, and runs the tests using a separate CI password.
+
+## Configure the service database connection
+
+Create a private configuration file outside the repository:
+
+```bash
+sudo install -d -m 700 /etc/task-tracker
+sudo touch /etc/task-tracker/database.env
+sudo chmod 600 /etc/task-tracker/database.env
+sudo nano /etc/task-tracker/database.env
+```
+
+Enter these settings, replacing the password placeholder with the PostgreSQL role password:
+
+```ini
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_NAME=task_tracker
+DB_USER=task_tracker_app
+DB_PASSWORD="your actual database password"
+```
+
+Keep the double quotes around the password. Inside them, escape a literal backslash as `\\` and a literal double quote as `\"`.
+
+Use the application database `task_tracker` for the live service. Keep the password file outside Git.
+
+Check its permissions without displaying its contents:
+
+```bash
+sudo stat -c '%a %U:%G %n' /etc/task-tracker/database.env
+```
+
+Expected output:
+
+```text
+600 root:root /etc/task-tracker/database.env
+```
+
+The service definition must contain this line inside `[Service]`:
+
+```ini
+EnvironmentFile=/etc/task-tracker/database.env
+```
+
+systemd reads this file when starting the service. After changing its contents, restart the service:
+
+```bash
+sudo systemctl restart task-tracker
+```
+
+After changing the service definition itself, run `sudo systemctl daemon-reload` before restarting.
+
+If `/tasks` returns HTTP 500, inspect the service logs. A password authentication error means PostgreSQL rejected the supplied credentials. Verify the role password interactively:
+
+```bash
+psql -h 127.0.0.1 -U task_tracker_app -d task_tracker -W
+```
+
+After a successful login, enter `\q` to exit. Correct the password in the private configuration file, then restart the service.
 
 ## Install the systemd service
 
@@ -78,8 +185,10 @@ Expected health response:
 
 - The service starts automatically after a VM reboot.
 - After a forced process failure, systemd waits three seconds before restarting it.
-- Tasks are stored in memory and disappear when the application restarts.
 - The VM's IP address may change.
+- Tasks are stored in PostgreSQL and survive application restarts.
+- Create, read, update, and delete operations were verified through Nginx.
+- `/health` checks that the API responds; it does not check database connectivity.
 
 ## Configure Nginx
 
