@@ -189,6 +189,58 @@ Expected health response:
 {"status": "ok", "ready": true}
 ```
 
+## Check database readiness
+
+The API exposes two checks:
+
+- `/health` checks that the API responds. Its `ready` field is hardcoded and does not indicate database readiness.
+- `/ready` opens a database connection and executes `SELECT 1`. It returns HTTP 200 on success or HTTP 503 with `{"detail":"Database unavailable"}` on a database error.
+
+The readiness check verifies connectivity and a simple query. It does not validate the application schema.
+
+```bash
+curl -i http://127.0.0.1/health
+curl -i http://127.0.0.1/ready
+```
+
+### Practice a database outage
+
+This exercise temporarily makes database-backed requests unavailable. Run it only when an interruption is acceptable.
+
+Stop the PostgreSQL cluster:
+
+```bash
+sudo pg_ctlcluster 16 main stop
+```
+
+Check the API:
+
+```bash
+systemctl is-active task-tracker
+curl -i http://127.0.0.1/health
+curl -i http://127.0.0.1/ready
+```
+
+Expect the API service to remain active, `/health` to return 200, and `/ready` to return 503.
+
+Start PostgreSQL again, including if a check produced an unexpected result:
+
+```bash
+sudo pg_ctlcluster 16 main start
+curl -i http://127.0.0.1/ready
+curl -i http://127.0.0.1/tasks
+```
+
+Both endpoints should return 200 without restarting the API.
+
+Inspect the logs:
+
+```bash
+sudo journalctl -u task-tracker --since "10 minutes ago" --no-pager
+```
+
+A failed readiness check logs `database_readiness_failed`.
+
 ## Verified behavior and limitations
 
 - The service starts automatically after a VM reboot.
