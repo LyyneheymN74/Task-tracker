@@ -2,6 +2,8 @@ from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, field_validator, StrictBool
 import logging, os
 import task_repository as repository
+import psycopg
+from database import get_connection
 
 log_level = os.getenv("LOG_LEVEL", "INFO").strip().upper()
 
@@ -24,6 +26,20 @@ app = FastAPI(
 
 @app.get("/health", tags=["system"])
 def health_check() -> dict:
+    return {"status": "ok", "ready": True}
+
+@app.get("/ready", tags=["system"])
+def readiness_check() -> dict:
+    try:
+        with get_connection() as connection:
+            connection.execute("SELECT 1").fetchone()
+    except psycopg.Error:
+        logger.warning("database_readiness_failed")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database unavailable",
+        ) from None
+
     return {"status": "ok", "ready": True}
 
 class TaskCreate(BaseModel):
