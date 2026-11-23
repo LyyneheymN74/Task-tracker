@@ -48,9 +48,10 @@ jobs:
           from pathlib import Path
           from database import get_connection
 
-          schema = Path("migrations/001_create_tasks.sql").read_text()
           with get_connection() as connection:
-              connection.execute(schema)
+              for migration in sorted(Path("migrations").glob("*.sql")):
+                  print(f"Applying {migration.name}")
+                  connection.execute(migration.read_text())
           PY
 
       - name: Run tests
