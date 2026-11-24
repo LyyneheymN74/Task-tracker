@@ -1,4 +1,5 @@
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, field_validator, StrictBool
 import logging, os
 import task_repository as repository
@@ -23,6 +24,34 @@ app = FastAPI(
     version="1.0.0",
     description="A task tracking application built with FastAPI",
 )
+
+@app.exception_handler(psycopg.OperationalError)
+async def handle_database_connection_error(
+    request: Request,
+    exc: psycopg.OperationalError,
+) -> JSONResponse:
+    sqlstate = exc.sqlstate
+    is_connection_error = (
+        sqlstate is None
+        or sqlstate.startswith("08")
+        or sqlstate in {"57P01", "57P02", "57P03"}
+    )
+
+    if not is_connection_error:
+        raise exc
+
+    logger.warning(
+        "database_connection_failed method=%s path=%s error_type=%s sqlstate=%s",
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+        sqlstate,
+    )
+
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "Database unavailable"},
+    )
 
 @app.get("/health", tags=["system"])
 def health_check() -> dict:

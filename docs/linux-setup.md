@@ -261,9 +261,10 @@ Check the API through Nginx:
 systemctl is-active task-tracker
 curl -i http://127.0.0.1/health
 curl -i http://127.0.0.1/ready
+curl -i http://127.0.0.1/tasks
 ```
 
-Expect the API service to remain active, `/health` to return 200, and `/ready` to return 503.
+Expect the API service to remain active and `/health` to return 200. Both `/ready` and `/tasks` should return 503 with `{"detail":"Database unavailable"}`.
 
 Restore PostgreSQL even if a check produced an unexpected result:
 
@@ -281,7 +282,7 @@ Inspect the readiness warning:
 sudo journalctl -u task-tracker --since "10 minutes ago" --no-pager
 ```
 
-A failed readiness check logs `database_readiness_failed`.
+A failed readiness check logs `database_readiness_failed`. A task request that encounters a recognized database connection failure logs `database_connection_failed`.
 
 See [Database backup and restore](database-backup.md) for recovery from a saved backup.
 
