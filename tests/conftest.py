@@ -3,7 +3,7 @@ import pytest
 from database import get_connection
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def test_database(monkeypatch):
     monkeypatch.setenv("DB_NAME", "task_tracker_test")
 

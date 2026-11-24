@@ -9,9 +9,9 @@ client = TestClient(app)
 def test_health_check():
   response = client.get("/health")
   assert response.status_code == 200
-  assert response.json() == {"status": "ok", "ready": True}
+  assert response.json() == {"status": "ok"}
 
-def test_readiness_check():
+def test_readiness_check(test_database):
     response = client.get("/ready")
 
     assert response.status_code == 200

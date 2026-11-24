@@ -35,7 +35,7 @@ The database also stores `created_at`, a time-zone-aware timestamp. This field i
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| GET | `/health` | Returns 200 with `{"status":"ok","ready":true}`. Does not query PostgreSQL. |
+| GET | `/health` | Returns 200 with `{"status":"ok"}`. Checks that the API responds without querying PostgreSQL. |
 | GET | `/ready` | Returns 200 with `{"status":"ok","ready":true}` when a database query succeeds; returns 503 with `{"detail":"Database unavailable"}` on a database error. |
 | POST | `/tasks` | Creates a task from a title; returns 201 and the task. |
 | GET | `/tasks` | Returns all tasks ordered by ID. |
@@ -45,7 +45,7 @@ The database also stores `created_at`, a time-zone-aware timestamp. This field i
 
 Invalid input returns a validation error. Blank titles and non-boolean values for `completed` are rejected.
 
-The `ready` field in `/health` is hardcoded. Use `/ready` to check database connectivity. That check does not validate the database schema.
+Use `/health` for application liveness and `/ready` for database connectivity. The readiness check does not validate the database schema.
 
 Interactive API documentation is available at `/docs`.
 
@@ -69,11 +69,11 @@ source .venv/bin/activate
 python -m pytest -q
 ```
 
-The test fixture clears the test database's tasks table before each test. Use that database only for tests.
+Database-backed tests explicitly request a fixture that clears the test database's tasks table before each such test. Use that database only for tests. Liveness and simulated database-failure tests run independently of PostgreSQL.
 
 GitHub Actions runs on pushes and pull requests:
 
-- **Task tracker tests:** applies migrations to a temporary PostgreSQL database and runs pytest.
+- **Task tracker tests:** runs the full suite against a temporary PostgreSQL database, plus a separate job for liveness and simulated-failure tests without database credentials.
 - **Docker Compose check:** builds the image, waits for healthy services, creates a task, and verifies readback.
 
 ## Database migrations
