@@ -1,43 +1,103 @@
-# Task Tracker: Python + Linux + Git project
+# Task Tracker
 
-Build one small HTTP service, then learn to run and troubleshoot it on Linux. This repository is a learning project: implement each checkpoint yourself, keep the code small, and record what you actually verified.
+A small FastAPI application built to learn Python APIs, PostgreSQL, Linux operations, Git, automated testing, and Docker.
 
-## Scope
+Tasks persist in PostgreSQL. The application can run directly on Ubuntu using systemd and Nginx, or as separate API and PostgreSQL containers using Docker Compose.
 
-Each task has an integer `id`, a nonempty `title`, and a `completed` boolean. Start with in-memory storage so the first version stays focused on HTTP behavior. Data will disappear when the process restarts; PostgreSQL is a later stage.
+## Getting started
 
-| Method | Path | Expected behavior |
+Clone the repository and enter its directory:
+
+```bash
+git clone https://github.com/LyyneheymN74/Task-tracker.git
+cd Task-tracker
+```
+
+Choose a setup guide:
+
+- [Docker Compose setup](docs/docker-setup.md): build and run the API and a separate PostgreSQL database.
+- [Ubuntu setup](docs/linux-setup.md): configure Python, PostgreSQL, systemd, and Nginx.
+- [Database backup and restore](docs/database-backup.md): create a backup and verify recovery in a practice database.
+
+The Docker guide includes private password generation, database initialization, health checks, and persistence verification. A Python virtual environment is not required for the containerized API.
+
+## Task data
+
+API responses contain:
+
+- `id`: a generated integer.
+- `title`: a nonblank string.
+- `completed`: a boolean, initially false.
+
+The database also stores `created_at`, a time-zone-aware timestamp. This field is not currently included in API responses.
+
+## API endpoints
+
+| Method | Path | Behavior |
 | --- | --- | --- |
-| `GET` | `/health` | Return `200` and `{"status":"ok"}` when the application can serve requests. |
-| `POST` | `/tasks` | Create a task from a title; return `201` and the task. |
-| `GET` | `/tasks` | Return all tasks; an empty list is valid. |
-| `GET` | `/tasks/{id}` | Return one task, or `404` if it does not exist. |
-| `PATCH` | `/tasks/{id}` | Change its title or completed state; return `404` for an unknown ID. |
-| `DELETE` | `/tasks/{id}` | Remove a task; return `204`, or `404` for an unknown ID. |
+| GET | `/health` | Returns 200 with `{"status":"ok","ready":true}`. Does not query PostgreSQL. |
+| GET | `/ready` | Returns 200 with `{"status":"ok","ready":true}` when a database query succeeds; returns 503 with `{"detail":"Database unavailable"}` on a database error. |
+| POST | `/tasks` | Creates a task from a title; returns 201 and the task. |
+| GET | `/tasks` | Returns all tasks ordered by ID. |
+| GET | `/tasks/{id}` | Returns one task, or 404 if missing. |
+| PATCH | `/tasks/{id}` | Updates supplied fields while preserving omitted fields; returns 404 if missing. |
+| DELETE | `/tasks/{id}` | Deletes a task and returns 204 with no response body; returns 404 if missing. |
 
-Reject blank titles and invalid field types with a useful client error. Do not add accounts, a web frontend, or other features yet.
+Invalid input returns a validation error. Blank titles and non-boolean values for `completed` are rejected.
 
-## Project checkpoints
+The `ready` field in `/health` is hardcoded. Use `/ready` to check database connectivity. That check does not validate the database schema.
 
-1. **Start the API.** Create a local virtual environment and Git repository. Add a FastAPI app with `/health`, then verify it with a browser or `curl` and an automated test. Commit this working checkpoint.
-2. **Build task operations.** Add one operation at a time, with success and failure tests. Add configuration and useful logs. Use your existing Python health checker against the running `/health` endpoint.
-3. **Operate it on Linux.** Run the app with an ASGI server as a `systemd` service and put Nginx in front of it. Practice diagnosing a stopped app, a wrong upstream port, and missing configuration. Write down the commands and evidence you used.
-4. **Add CI and persistence.** Run tests on pushes and pull requests as soon as tests exist. Then add PostgreSQL, migrations, and a verified backup/restore. These can be separate Git branches and commits.
-5. **Package it.** Add Docker and Compose after the non-container version is understood. Verify a fresh checkout can start the stack and preserve database data across restarts.
+Interactive API documentation is available at `/docs`.
 
-The first three checkpoints combine the Linux, Python, and Git skills you have already studied. Later checkpoints follow the reference image without making the first version too large.
+## Deployment addresses
 
-## First work session
+| Deployment | Address | Database |
+| --- | --- | --- |
+| Ubuntu with Nginx | `http://<VM-IP>` | `task_tracker` |
+| Docker Compose, from inside the VM | `http://127.0.0.1:8080` | `task_tracker_docker` |
 
-Work in this directory (`D:\University\Programming\Project`):
+The Compose API is bound to the VM's loopback address and is not directly accessible from Windows. The two deployments use separate databases and storage.
 
-1. Initialize Git and make a `.gitignore` for `.venv/`, Python cache files, test caches, and local secrets.
-2. Create a virtual environment and install FastAPI, Uvicorn, pytest, and HTTPX. Keep dependencies in a project file so setup can be repeated.
-3. Implement only `GET /health`. Its JSON response must be `{"status":"ok"}`.
-4. Add one automated test for the response body and status code. Run it locally.
-5. Run the service and check it over HTTP from a second terminal. Use your existing health checker's JSON mode against `/health`; its checker expects `{"status":"ok"}`. Record the exact command and result.
-6. Inspect `git status` and `git diff`, then commit the working first checkpoint. Never commit the virtual environment or secrets.
+## Tests and continuous integration
 
-For the first review, share your files, test output, `git status --short`, and the command/result of your live health check. Explain what `/health` proves and what it does not prove while storage is still in memory.
+The project currently has 22 automated tests covering API behavior, validation, persistence, timestamps, and readiness responses.
 
-Useful documentation: [FastAPI first steps](https://fastapi.tiangolo.com/tutorial/first-steps/) and [FastAPI testing](https://fastapi.tiangolo.com/tutorial/testing/).
+Follow the Ubuntu setup guide to prepare `task_tracker_test`, apply its migrations, and set the database password before running:
+
+```bash
+source .venv/bin/activate
+python -m pytest -q
+```
+
+The test fixture clears the test database's tasks table before each test. Use that database only for tests.
+
+GitHub Actions runs on pushes and pull requests:
+
+- **Task tracker tests:** applies migrations to a temporary PostgreSQL database and runs pytest.
+- **Docker Compose check:** builds the image, waits for healthy services, creates a task, and verifies readback.
+
+## Database migrations
+
+- `001_create_tasks.sql` creates the original tasks table.
+- `002_add_task_created_at.sql` adds the timestamp column.
+
+Fresh databases need both scripts in order. Existing databases need only unapplied migrations. Migration history is managed manually.
+
+Existing tasks received the timestamp migration's execution time as a fallback because their original creation times were not recorded.
+
+Compose initialization scripts run only when database storage is empty. Restarting an existing database does not apply new migrations automatically.
+
+## Verified behavior
+
+- Tasks survive API restarts.
+- Docker database data survives container recreation using the named volume.
+- A database backup was restored into a separate database, with task values and generated IDs verified.
+- During a database outage, `/health` remained available while `/ready` returned 503.
+- Readiness and task queries recovered after PostgreSQL restarted without restarting the API.
+- Both Python tests and Docker Compose checks passed in GitHub Actions.
+
+## Project scope
+
+This is a learning API without user accounts or a web frontend. The Docker setup uses a database administrator role for the isolated exercise; the direct Ubuntu deployment uses a restricted application role.
+
+Keep credentials and database backups outside Git. See the setup guides for configuration, logs, recovery procedures, and deployment limitations.
