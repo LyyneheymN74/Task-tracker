@@ -49,6 +49,8 @@ Use `/health` for application liveness and `/ready` for database connectivity. T
 
 Interactive API documentation is available at `/docs`.
 
+Task endpoints return HTTP 503 with `{"detail":"Database unavailable"}` for operational errors without a server error code, connection-class errors, and recognized database shutdown conditions. These responses log `database_connection_failed`. Other database errors, including missing tables and deadlocks, remain server errors rather than being reported as connection outages.
+
 ## Deployment addresses
 
 | Deployment | Address | Database |
@@ -60,7 +62,7 @@ The Compose API is bound to the VM's loopback address and is not directly access
 
 ## Tests and continuous integration
 
-The project currently has 22 automated tests covering API behavior, validation, persistence, timestamps, and readiness responses.
+The project currently has 33 automated tests covering API behavior, validation, persistence, timestamps, and readiness responses.
 
 Follow the Ubuntu setup guide to prepare `task_tracker_test`, apply its migrations, and set the database password before running:
 
@@ -73,7 +75,7 @@ Database-backed tests explicitly request a fixture that clears the test database
 
 GitHub Actions runs on pushes and pull requests:
 
-- **Task tracker tests:** runs the full suite against a temporary PostgreSQL database, plus a separate job for liveness and simulated-failure tests without database credentials.
+- **Task tracker tests:** runs all 33 tests against a temporary PostgreSQL database, plus a separate job for 13 isolated health and database-error tests without database credentials.
 - **Docker Compose check:** builds the image, waits for healthy services, creates a task, and verifies readback.
 
 ## Database migrations
