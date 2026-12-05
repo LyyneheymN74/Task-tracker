@@ -100,6 +100,6 @@ Compose initialization scripts run only when database storage is empty. Restarti
 
 ## Project scope
 
-This is a learning API without user accounts or a web frontend. The Docker setup uses a database administrator role for the isolated exercise; the direct Ubuntu deployment uses a restricted application role.
+This is a learning API without user accounts or a web frontend. Docker separates database administration from the restricted API login. The direct Ubuntu deployment also uses a non-superuser application role, although that role owns its application database and table.
 
 Keep credentials and database backups outside Git. See the setup guides for configuration, logs, recovery procedures, and deployment limitations.

@@ -4,6 +4,8 @@
 
 Install Docker Engine and the Compose plugin using the [official Ubuntu instructions](https://docs.docker.com/engine/install/ubuntu/).
 
+For an existing deployment created before the database-role split, follow [Upgrade Docker database roles](docker-role-upgrade.md). Do not replace its existing password file or database volume.
+
 Verify installation:
 
 ```bash
@@ -20,9 +22,10 @@ The PostgreSQL container must be able to read the migration scripts:
 ```bash
 chmod 755 migrations
 chmod 644 migrations/001_create_tasks.sql migrations/002_add_task_created_at.sql
+chmod 755 deploy/docker/init-schema.sh deploy/docker/create-runtime-role.sh
 ```
 
-Generate a separate password for this Docker database:
+Generate separate administrator and runtime passwords:
 
 ```bash
 umask 077
@@ -31,6 +34,7 @@ import secrets
 
 with open(".env.compose", "x") as config:
     config.write(f"COMPOSE_DB_PASSWORD={secrets.token_hex(24)}\n")
+    config.write(f"COMPOSE_APP_DB_PASSWORD={secrets.token_hex(24)}\n")
 PY
 ```
 
@@ -76,11 +80,16 @@ Port 8080 is bound to the VM's loopback address. It is not directly accessible f
 
 Compose creates a separate database named `task_tracker_docker`. The API connects using the service hostname `db`.
 
-On first startup with empty database storage, PostgreSQL applies the SQL scripts in `migrations` in alphabetical order. Existing storage skips initialization; future migrations require deliberate application.
+On first startup with empty storage, PostgreSQL runs `init-schema.sh` to apply the numbered SQL migrations, then `create-runtime-role.sh` to create the restricted API account and grant its permissions. Existing storage skips initialization; future migrations and role changes require deliberate application.
 
 Database files are stored in the named `postgres_data` volume. This deployment does not use the PostgreSQL database installed directly on the VM.
 
-For this learning setup, the PostgreSQL image creates `task_tracker_app` as a database administrator. This differs from the restricted role used by the direct Ubuntu deployment.
+The Docker database uses two separate accounts:
+
+- `task_tracker_app` is the existing administrator and object owner. Its password comes from `COMPOSE_DB_PASSWORD`.
+- `task_tracker_runtime` is the API login. Its separate password comes from `COMPOSE_APP_DB_PASSWORD`. It can read, insert, update, and delete tasks and use their ID sequence. It cannot create roles, create tables in `public`, alter the tasks table, or truncate it.
+
+The API container receives only the runtime password.
 
 ## Verify persistence
 
@@ -129,6 +138,6 @@ Run the startup command again after a VM reboot. This configuration does not def
 GitHub Actions runs two workflows:
 
 - Python tests against an isolated PostgreSQL database.
-- A Docker Compose build and startup check, followed by API readiness, task creation, and readback checks.
+- A Docker Compose build and startup check, followed by API readiness, task creation, readback, and restricted database-permission checks.
 
-The Compose workflow uses a disposable CI password and deletes its temporary containers and volumes after the run.
+The Compose workflow uses disposable CI passwords and deletes its temporary containers and volumes after the run.
