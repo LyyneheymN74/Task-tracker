@@ -62,7 +62,9 @@ The Compose API is bound to the VM's loopback address and is not directly access
 
 ## Tests and continuous integration
 
-The project currently has 33 automated tests covering API behavior, validation, persistence, timestamps, and readiness responses.
+The project currently has 34 automated tests covering API behavior, validation, persistence, timestamps, readiness responses, and preservation of existing tasks during a schema upgrade.
+
+The migration-upgrade test applies migration 001 in a temporary schema, inserts tasks, then applies migration 002. It verifies that existing IDs, titles, and completion values survive, timestamps are populated, and new inserts receive the expected defaults and generated ID. The test rolls back its changes and verifies that the temporary schema is removed.
 
 Follow the Ubuntu setup guide to prepare `task_tracker_test`, apply its migrations, and set the database password before running:
 
@@ -71,11 +73,11 @@ source .venv/bin/activate
 python -m pytest -q
 ```
 
-Database-backed tests explicitly request a fixture that clears the test database's tasks table before each such test. Use that database only for tests. Liveness and simulated database-failure tests run independently of PostgreSQL.
+Most database-backed tests explicitly request a fixture that clears the test database's tasks table before each such test. Use that database only for tests. Liveness and simulated database-failure tests run independently of PostgreSQL.
 
 GitHub Actions runs on pushes and pull requests:
 
-- **Task tracker tests:** runs all 33 tests against a temporary PostgreSQL database, plus a separate job for 13 isolated health and database-error tests without database credentials.
+- **Task tracker tests:** runs all 34 tests against a temporary PostgreSQL database, plus a separate job for 13 isolated health and database-error tests without database credentials.
 - **Docker Compose check:** builds the image, waits for healthy services, creates a task, and verifies readback.
 
 ## Database migrations
