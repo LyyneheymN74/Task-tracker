@@ -12,6 +12,7 @@ jobs:
 
     env:
       COMPOSE_DB_PASSWORD: ci_only_docker_password
+      COMPOSE_APP_DB_PASSWORD: ci_only_runtime_password
 
     steps:
       - name: Check out the repository
@@ -47,6 +48,10 @@ jobs:
 
           print("Docker readiness, creation, and readback checks passed")
           PY
+
+      - name: Verify restricted database permissions
+        run: |
+          docker compose exec -T api python - < scripts/check_runtime_permissions.py
 
       - name: Show logs on failure
         if: failure()
