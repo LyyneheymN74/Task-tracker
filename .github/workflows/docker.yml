@@ -26,11 +26,13 @@ jobs:
           python3 - <<'PY'
           import json
           from urllib.request import Request, urlopen
+          from uuid import UUID
 
           base = "http://127.0.0.1:8080"
 
           with urlopen(f"{base}/ready", timeout=10) as response:
               assert response.status == 200
+              assert UUID(response.headers["X-Request-ID"]).version == 4
 
           request = Request(
               f"{base}/tasks",
@@ -46,7 +48,7 @@ jobs:
               assert response.status == 200
               assert json.load(response) == created
 
-          print("Docker readiness, creation, and readback checks passed")
+          print("Docker readiness, request ID, creation, and readback checks passed")
           PY
 
       - name: Verify restricted database permissions

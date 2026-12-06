@@ -5,6 +5,7 @@ import logging, os
 import task_repository as repository
 import psycopg
 from database import get_connection
+from request_logging import RequestLoggingMiddleware
 
 log_level = os.getenv("LOG_LEVEL", "INFO").strip().upper()
 
@@ -41,11 +42,14 @@ async def handle_database_connection_error(
         raise exc
 
     logger.warning(
-        "database_connection_failed method=%s path=%s error_type=%s sqlstate=%s",
+        "database_connection_failed method=%s path=%r "
+        "error_type=%s sqlstate=%s request_id=%s",
         request.method,
         request.url.path,
         type(exc).__name__,
         sqlstate,
+        request.state.request_id,
+        extra={"request_id": request.state.request_id},
     )
 
     return JSONResponse(
@@ -58,12 +62,16 @@ def health_check() -> dict:
     return {"status": "ok"}
 
 @app.get("/ready", tags=["system"])
-def readiness_check() -> dict:
+def readiness_check(request: Request) -> dict:
     try:
         with get_connection() as connection:
             connection.execute("SELECT 1").fetchone()
     except psycopg.Error:
-        logger.warning("database_readiness_failed")
+        logger.warning(
+            "database_readiness_failed request_id=%s",
+            request.state.request_id,
+            extra={"request_id": request.state.request_id},
+        )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Database unavailable",
@@ -98,9 +106,14 @@ def get_tasks():
 
 
 @app.post("/tasks", status_code=201)
-def create_task(task: TaskCreate):
+def create_task(task: TaskCreate, request: Request):
     new_task = repository.create_task(task.title)
-    logger.info("task_created id=%s", new_task["id"])
+    logger.info(
+        "task_created id=%s request_id=%s",
+        new_task["id"],
+        request.state.request_id,
+        extra={"request_id": request.state.request_id},
+    )
     return new_task
 
 
@@ -113,19 +126,32 @@ def get_task(task_id: int):
 
 
 @app.delete("/tasks/{task_id}", status_code=204)
-def delete_task(task_id: int):
+def delete_task(task_id: int, request: Request):
     deleted = repository.delete_task(task_id)
     if deleted is None:
         raise HTTPException(status_code=404, detail="Task not found")
-    logger.info("task_deleted id=%s", task_id)
+    logger.info(
+        "task_deleted id=%s request_id=%s",
+        task_id,
+        request.state.request_id,
+        extra={"request_id": request.state.request_id},
+    )
     return
 
 
 @app.patch("/tasks/{task_id}")
-def update_task(task_id: int, update: TaskUpdate):
+def update_task(task_id: int, update: TaskUpdate, request: Request):
     changes = update.model_dump(exclude_unset=True)
     task = repository.update_task(task_id, **changes)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
-    logger.info("task_updated id=%s", task_id)
+    logger.info(
+        "task_updated id=%s request_id=%s",
+        task_id,
+        request.state.request_id,
+        extra={"request_id": request.state.request_id},
+    )
     return task
+
+# Wrap the complete app so generated error responses also receive request IDs.
+app = RequestLoggingMiddleware(app)

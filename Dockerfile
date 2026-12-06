@@ -10,7 +10,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt
 
 RUN useradd --create-home --uid 10001 appuser
 
-COPY --chmod=644 main.py database.py task_repository.py ./
+COPY --chmod=644 main.py database.py task_repository.py request_logging.py ./
 
 USER appuser
 

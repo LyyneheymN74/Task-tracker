@@ -33,7 +33,7 @@ def test_task_connection_failure_returns_503(
     assert response.json() == {"detail": "Database unavailable"}
     assert "database_connection_failed" in caplog.text
     assert f"method={method}" in caplog.text
-    assert f"path={path}" in caplog.text
+    assert f"path={path!r}" in caplog.text
     assert "Private connection details" not in caplog.text
 
 
