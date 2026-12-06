@@ -14,6 +14,8 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
+`requirements.txt` installs the API's runtime dependencies. Before running tests, install `requirements-dev.txt`, which includes the runtime requirements plus pytest and the HTTP client used by TestClient.
+
 ## Set up PostgreSQL
 
 ```bash
@@ -177,17 +179,18 @@ Use the VM's reachable network address. Its IP may change after a restart.
 
 ## Run tests
 
-Activate the virtual environment and enter the database role password:
+Activate the virtual environment, install test dependencies, and enter the database role password:
 
 ```bash
 source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
 read -rs -p "Database password: " DB_PASSWORD
 printf '\n'
 export DB_PASSWORD
 python -m pytest -q
 ```
 
-Database-backed tests explicitly request the `test_database` fixture, either through a function argument or a module-level marker. The fixture selects `task_tracker_test`, checks the connected database name, and clears the tasks table before each test that requests it.
+Most database-backed tests explicitly request the `test_database` fixture, either through a function argument or a module-level marker. The fixture selects `task_tracker_test`, checks the connected database name, and clears the tasks table before each test that requests it.
 
 Use that database only for tests.
 
