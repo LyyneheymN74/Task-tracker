@@ -228,3 +228,51 @@ def test_reject_space():
     stored = client.get(f"/tasks/{task_id}")
     assert stored.status_code == 200
     assert stored.json() == completed.json()
+
+@pytest.mark.parametrize(
+    "limit,offset,expected_indices",
+    [
+        (2, 0, [0, 1]),
+        (1, 1, [1]),
+        (2, 2, [2]),
+        (2, 3, []),
+        (2, 10, []),
+        (100, 0, [0, 1, 2]),
+        (1, 2**63 - 1, []),
+    ],
+)
+def test_get_tasks_respects_limit_and_offset(
+    limit, offset, expected_indices
+):
+    created_tasks = []
+
+    for title in ["Zulu task", "Alpha task", "Middle task"]:
+        response = client.post("/tasks", json={"title": title})
+        assert response.status_code == 201
+        created_tasks.append(response.json())
+
+    response = client.get(
+        "/tasks",
+        params={"limit": limit, "offset": offset},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == [
+        created_tasks[index] for index in expected_indices
+    ]
+
+def test_get_tasks_default_page_size():
+    created_tasks = []
+
+    for number in range(21):
+        response = client.post(
+            "/tasks",
+            json={"title": f"Task {number}"},
+        )
+        assert response.status_code == 201
+        created_tasks.append(response.json())
+
+    response = client.get("/tasks")
+
+    assert response.status_code == 200
+    assert response.json() == created_tasks[:20]

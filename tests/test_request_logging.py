@@ -64,7 +64,7 @@ def test_error_responses_have_request_logs(
     monkeypatch, caplog, path, error_type, expected_status
 ):
     if error_type is not None:
-        def failing_list_tasks():
+        def failing_list_tasks(limit=20, offset=0):
             raise error_type("Private database details")
 
         monkeypatch.setattr(repository, "list_tasks", failing_list_tasks)

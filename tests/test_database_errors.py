@@ -51,7 +51,7 @@ def test_task_connection_failure_returns_503(
 def test_database_errors_are_classified(
     monkeypatch, error_type, expected_status
 ):
-    def failing_list_tasks():
+    def failing_list_tasks(limit=20, offset=0):
         raise error_type("Private database details")
 
     monkeypatch.setattr(repository, "list_tasks", failing_list_tasks)
