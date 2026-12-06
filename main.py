@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Request, status, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, field_validator, StrictBool
 import logging, os
@@ -101,8 +101,11 @@ class TaskUpdate(BaseModel):
         return value
 
 @app.get("/tasks")
-def get_tasks():
-    return repository.list_tasks()
+def get_tasks(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=2**63 - 1),
+):
+    return repository.list_tasks(limit=limit, offset=offset)
 
 
 @app.post("/tasks", status_code=201)

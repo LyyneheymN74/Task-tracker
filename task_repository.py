@@ -1,14 +1,15 @@
 from database import get_connection
 
 
-def list_tasks():
+def list_tasks(limit: int = 20, offset: int = 0):
     with get_connection() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, title, completed FROM tasks ORDER BY id"
+                "SELECT id, title, completed FROM tasks "
+                "ORDER BY id LIMIT %s OFFSET %s",
+                (limit, offset),
             )
             return cursor.fetchall()
-
 
 def create_task(title: str):
     with get_connection() as connection:
