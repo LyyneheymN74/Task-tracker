@@ -51,6 +51,14 @@ Interactive API documentation is available at `/docs`.
 
 Task endpoints return HTTP 503 with `{"detail":"Database unavailable"}` for operational errors without a server error code, connection-class errors, and recognized database shutdown conditions. These responses log `database_connection_failed`. Other database errors, including missing tables and deadlocks, remain server errors rather than being reported as connection outages.
 
+## Request logging
+
+Each HTTP request receives a server-generated UUID returned in the `X-Request-ID` response header. Incoming request IDs are not reused. Application database warnings and task-created, task-updated, and task-deleted events include the same ID for correlation.
+
+The `task_tracker.requests` logger emits one INFO-level `request_completed` record after the final response-body message has been sent to the ASGI server. It includes the request ID, method, path, response status, and `duration_ms`. Duration uses a monotonic performance counter and measures application response delivery, not the client's total network time.
+
+Completion records omit query strings and request/response bodies. Tests cover successful responses and 404, 422, 503, and 500 responses. Uvicorn also emits its own separate access logs.
+
 ## Deployment addresses
 
 | Deployment | Address | Database |
@@ -62,7 +70,7 @@ The Compose API is bound to the VM's loopback address and is not directly access
 
 ## Tests and continuous integration
 
-The project currently has 34 automated tests covering API behavior, validation, persistence, timestamps, readiness responses, and preservation of existing tasks during a schema upgrade.
+The project currently has 44 automated tests covering API behavior, validation, persistence, timestamps, readiness responses, preservation of existing tasks during a schema upgrade, and request logging.
 
 The migration-upgrade test applies migration 001 in a temporary schema, inserts tasks, then applies migration 002. It verifies that existing IDs, titles, and completion values survive, timestamps are populated, and new inserts receive the expected defaults and generated ID. The test rolls back its changes and verifies that the temporary schema is removed.
 
@@ -77,8 +85,8 @@ Most database-backed tests explicitly request a fixture that clears the test dat
 
 GitHub Actions runs on pushes and pull requests:
 
-- **Task tracker tests:** runs all 34 tests against a temporary PostgreSQL database, plus a separate job for 13 isolated health and database-error tests without database credentials.
-- **Docker Compose check:** builds the image, waits for healthy services, creates a task, and verifies readback.
+- **Task tracker tests:** runs all 44 tests with a temporary PostgreSQL database, plus a separate job for 23 isolated health, database-error, and request-logging tests without database credentials.
+- **Docker Compose check:** builds the image, waits for healthy services, verifies a readiness response and request ID, creates and reads back a task, and checks restricted database permissions.
 
 ## Database migrations
 
