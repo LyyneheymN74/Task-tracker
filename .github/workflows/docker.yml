@@ -21,6 +21,29 @@ jobs:
       - name: Build and start services
         run: docker compose up -d --build --wait --wait-timeout 120
 
+      - name: Verify runtime-only dependencies
+        run: |
+          docker compose exec -T api python -m pip check
+          docker compose exec -T api python - <<'PY'
+          from importlib.util import find_spec
+
+          packages = (
+              "pytest",
+              "httpx",
+              "httpx2",
+              "httpcore",
+              "httpcore2",
+              "truststore",
+          )
+
+          for package in packages:
+              assert find_spec(package) is None, (
+                  f"Unexpected runtime package: {package}"
+              )
+
+          print("Runtime dependencies are consistent; test packages are absent.")
+          PY
+
       - name: Check readiness and task creation
         run: |
           python3 - <<'PY'
@@ -62,4 +85,3 @@ jobs:
       - name: Clean up CI containers and volumes
         if: always()
         run: docker compose down --volumes
-
